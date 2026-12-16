@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>鉄学コレクション｜からだと食べものの教科書</title>
+<meta name="description" content="息をするたび、鉄がはたらく。豆腐の鉄がどうやって血液に入り、走る足まで酸素を届けるのか。絵を動かして読み、食卓で確かめる鉄の教科書。小学1年生から大人まで、4つの読み方が選べます。">
+<meta property="og:title" content="鉄学コレクション｜からだと食べものの教科書">
+<meta property="og:description" content="息をするたび、鉄がはたらく。地球より古い鉄が、今日の朝ごはんに。絵を動かして読む、鉄の教科書。">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="book.css">
+<script defer src="art.js"></script>
+<script defer src="lessons.js"></script>
+<script defer src="plates.js"></script>
+<link rel="stylesheet" href="gallery.css">
+<script defer src="cosmos.js"></script>
+<script defer src="kinetic.js"></script>
+<script defer src="lights.js"></script>
+<link rel="stylesheet" href="theatre.css">
+<link rel="stylesheet" href="day.css">
+<script defer src="day.js"></script>
+<script defer src="corpuscles.js"></script>
+<script defer src="organelles.js"></script>
+<script defer src="orchard.js"></script>
+<script defer src="scenes.js"></script>
+<script defer src="routes.js"></script>
+<script defer src="review.js"></script>
+<script defer src="kama.js"></script>
+<script defer src="tide.js"></script>
+<script defer src="gate.js"></script>
+<script defer src="score.js"></script>
+<script defer src="meteorite.js"></script>
+<script defer src="tea.js"></script>
+<script defer src="pan.js"></script>
+<script defer src="collection.js"></script>
+<script defer src="growth.js"></script>
+<script defer src="book.js"></script>
+</head>
+<body>
+<a class="skip" href="#story">本文へ</a>
+<svg width="0" height="0" aria-hidden="true" class="defs"><defs>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4.2 5.1 4 2 4.8v14c3.5-.8 7-.6 10 1.2 3-1.8 6.5-2 10-1.2v-14C19 4 15 4.2 12 6v14"/></symbol>
+<symbol id="ch" viewBox="0 0 18 18"><path d="m4 7 5 5 5-5"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M4 4l16 16M4 20 20 4"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5.5 5.5L20 6.5"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+</defs></svg>
+<header id="topbar">
+ <div class="bar">
+  <a class="brand" href="#home" aria-label="てつがくコレクション トップ"><img src="icon.svg" width="47" height="47" alt=""><span>鉄学<em>コレクション</em><small>TETSUGAKU COLLECTION</small></span></a>
+  <nav class="primary" aria-label="メイン"></nav>
+  <div class="actions">
+   <button id="level" aria-label="よみかたをえらぶ" aria-haspopup="dialog"><svg class="ic"><use href="#book"/></svg><span>よみかた</span><svg class="ic ch"><use href="#ch"/></svg></button>
+   <button class="menu" aria-haspopup="dialog" aria-label="もくじをひらく"><i></i><i></i></button>
+  </div>
+ </div>
+</header>
+<main id="home">
+ <section class="hero" aria-labelledby="lead">
+  <div class="cover">
+   <div class="eyebrow"><i></i><span id="overline">からだと食べものの教科書</span></div>
+   <h1 id="lead">息をするたび、<br>鉄がはたらく。</h1>
+   <p id="sub">走るときも、ねむるときも。<br>からだの中で、鉄は何をしているのだろう？</p>
+   <div class="entry"><a class="start cta" href="#story"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2a1 1 0 0 1 1.5-.87l10 6a1 1 0 0 1 0 1.74l-10 6A1 1 0 0 1 3 14z"/></svg><span>鉄の旅をはじめる</span></a><a class="browse" href="#collection">作品集を見る</a></div>
+  </div>
+  <div id="exhibit">
+   <div id="atom" aria-hidden="true">
+    <canvas id="back"></canvas>
+    <canvas id="dust"></canvas>
+    <div class="iron">Fe</div>
+    <canvas id="front"></canvas>
+   </div>
+   <button id="pulse" aria-label="鉄のつぶを動かす"></button>
+  </div>
+  <div class="rail">
+   <a href="#collection" class="scroll"><i></i>SCROLL</a>
+   <div class="controls">
+    <button id="sound" aria-pressed="false" aria-label="音をつける"><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="soundState">SOUND OFF</span></button>
+    <button id="motion" aria-label="動きをとめる" aria-pressed="false"><span></span></button>
+   </div>
+  </div>
+ </section>
+ <section class="spread" id="collection" aria-labelledby="gallerytitle"></section>
+ <section class="spread" id="story" aria-labelledby="storytitle"></section>
+ <section class="spread" id="food" aria-labelledby="foodtitle"></section>
+ <section class="spread" id="amount" aria-labelledby="amounttitle"></section>
+ <section class="spread" id="quiz" aria-labelledby="quiztitle"></section>
+</main>
+<footer></footer>
+<dialog id="reader" aria-labelledby="readerLabel"></dialog>
+<dialog id="theatre" aria-labelledby="theatreTitle"></dialog>
+<dialog id="levels" aria-labelledby="levelTitle"></dialog>
+<dialog id="contents" aria-labelledby="tocTitle"></dialog>
+<dialog id="sources" aria-labelledby="sourcesTitle"></dialog>
+<noscript>「鉄学コレクション」を楽しむには、ブラウザのJavaScriptを有効にしてください。鉄は、肺から全身に酸素を運ぶヘモグロビンの材料です。肉や魚のほか、豆腐や小松菜にも鉄が含まれています。</noscript>
+</body></html>

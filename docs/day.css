@@ -1,0 +1,70 @@
+#day-table{margin-top:clamp(52px,5.2vw,100px);border-top:1px solid var(--blue);padding-top:1.8rem}
+.day-title,.day-title button,.day-meal h4,.day-label{display:flex;align-items:center}
+.day-title{justify-content:space-between;gap:0 1rem;flex-wrap:wrap}
+.day-title button{font-size:.94rem;gap:.64rem;letter-spacing:.03em;font-weight:600}
+.day-title button:hover{text-decoration:underline;text-underline-offset:5px}
+.day-title button svg{width:20px}
+.day-how{margin-top:.5em}
+.day-trio,.day-meal,.day-result{display:grid}
+.day-trio{grid-template-columns:repeat(3,minmax(0,1fr));margin:2.5rem 0 2rem}
+.day-meal{grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem .45rem;padding:0 4%}
+.day-meal+.day-meal{border-left:1px solid var(--grey)}
+.day-meal h4{grid-column:1/-1;justify-content:center;gap:.55em;font-size:1.12rem;letter-spacing:.08em}
+.day-meal h4 svg{width:28px;height:28px}
+.day-dish{position:relative;display:flex;align-items:center;flex-direction:column;justify-content:center;min-width:0;gap:.25rem;padding-block:.25rem}
+.day-dish select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;padding:0}
+.day-dish:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+.day-art{width:min(92%,155px);display:block;transition:transform .4s cubic-bezier(.2,1.7,.4,1)}
+.day-art>svg{width:100%;display:block}
+.day-art [fill="#0033ad"]{fill:var(--tone)}
+.day-art [fill="#e9f2ff"]{fill:var(--wash)}
+.day-art[data-item="3"] g ellipse{fill:#e9aa51}
+.day-art[data-item="7"] g>path:first-child{fill:#ffebcf}
+.day-art[data-item="10"]>svg>path:first-child{fill:#c6eb92}
+.day-label{font-size:clamp(.93rem,1.16vw,1.23rem);gap:.25em;justify-content:center;line-height:1.5;max-width:100%;text-align:center}
+.day-label .ic{width:.9em;height:.9em;stroke-width:2}
+.day-grams{font:500 .88rem/1.5 var(--en);color:#485566}
+.day-result{grid-template-columns:34% 1fr;align-items:center;border-top:1px solid var(--grey);padding-top:1.55rem}
+.day-result output{font-size:clamp(1rem,1.3vw,1.4rem);letter-spacing:.04em;font-weight:600}
+.day-result strong{display:block;font-size:1.06rem}
+.day-result strong b{font:500 clamp(2.4rem,4.7vw,5rem)/1.3 var(--en);letter-spacing:-.04em;white-space:nowrap}
+.day-result .day-method{font-size:.88rem;line-height:1.86;color:#485566;margin-top:.48em}
+@media (hover:hover){
+ .day-dish:hover .day-art{transform:translateY(-4px) rotate(5deg)}
+ .day-dish:hover b{text-decoration:underline;text-underline-offset:4px}
+}
+@media (prefers-reduced-motion:no-preference){
+ html:not(.paused) .day-enter{animation:day-in .4s ease-out}
+}
+@keyframes day-in{from{opacity:.45;transform:translateY(-6px) rotate(-9deg)}65%{transform:translateY(2px) rotate(2deg)}}
+@media(max-width:950px),(max-aspect-ratio:4/5){
+ #day-table{margin-top:2.75rem;padding-top:1.2rem}
+ .day-trio{grid-template-columns:1fr;margin:.8rem 0 0}
+ .day-meal{grid-template-columns:clamp(3rem,14%,5.5rem) repeat(2,minmax(0,1fr));gap:.5rem;padding:.7rem 0}
+ .day-meal h4{grid-column:1;flex-direction:column;font-size:1rem;gap:.25em}
+ .day-meal+.day-meal{border-left:0;border-top:1px solid var(--grey)}
+ .day-dish{gap:0}
+ .day-art{width:min(69%,112px)}
+ .day-result{grid-template-columns:1fr;gap:.5rem;padding-top:1rem}
+ .day-result output{display:flex;align-items:center;gap:0 1rem;justify-content:space-between;flex-wrap:wrap}
+ .day-result strong{font-size:1rem}
+}
+@media(max-width:420px){
+ .day-title button{gap:.4rem;font-size:.87rem}
+ .day-title button svg{width:17px}
+ .day-meal{grid-template-columns:2.45rem repeat(2,minmax(0,1fr));gap:.35rem}
+ .day-label{font-size:.88rem;gap:.12em}
+ .day-grams{font-size:.81rem}
+}
+
+.meal-ledger{margin-top:1.3rem;border-block:1px solid var(--grey);font-variant-numeric:tabular-nums}
+.meal-ledger summary{padding:1em .1em;cursor:pointer;font-size:1rem;font-weight:600}
+.meal-ledger>div{padding-bottom:1.4rem}
+.meal-ledger p{padding:0;margin:0 0 1rem;color:var(--ink);font-size:1rem;line-height:1.8}
+.meal-ledger section{margin-bottom:1rem;padding:0}
+.meal-ledger h5,.meal-ledger section div{display:flex;align-items:baseline;justify-content:space-between;gap:.4em 1em;padding:.55em .75em;line-height:1.65;font-size:1rem;flex-wrap:wrap}
+.meal-ledger h5{background:var(--sky)}
+.meal-ledger a{color:var(--blue);text-decoration:underline;text-underline-offset:.26em;line-height:1.9}
+.meal-ledger section a{flex:1;min-width:10em}
+.meal-ledger section b{min-width:7em;text-align:right}
+@media(max-width:620px){.meal-ledger section a{flex:0 0 100%}.meal-ledger section div{border-bottom:1px solid var(--grey)}}
