@@ -1,0 +1,30 @@
+name: Search-only publication QA
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  search-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify canonical, XML and no analytics
+        run: python3 tests/check-search.py
+      - name: Verify the initial search-only migration does not alter the existing publication
+        if: github.event.pull_request.base.sha == '6bc1399f735ee77bdbb61f66484a3c5a0422f31d'
+        run: python3 tests/check-search.py --baseline 6bc1399f735ee77bdbb61f66484a3c5a0422f31d
+      - name: Verify JavaScript syntax
+        run: for file in docs/*.js; do node --check "$file"; done
+      - name: Install isolated browser
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Check desktop and mobile with external requests blocked
+        run: node tests/check-search-browser.cjs
