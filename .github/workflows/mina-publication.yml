@@ -1,0 +1,35 @@
+name: MINA publication guard
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: mina-guard-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: false
+jobs:
+  publication-contract:
+    name: MINA publication contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fault injection
+        run: python3 .mina/publish_guard.py --self-test
+      - name: Compare publication to the exact base commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 .mina/publish_guard.py --base "$BASE_SHA" --report "$RUNNER_TEMP/mina-publication-report.json"
+      - name: Save audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mina-publication-report
+          path: ${{ runner.temp }}/mina-publication-report.json
+          if-no-files-found: warn
+          retention-days: 30
