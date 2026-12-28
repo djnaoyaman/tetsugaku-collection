@@ -1,5 +1,7 @@
 """Verify search-only publication without sending any network traffic."""
 import argparse
+import json
+import os
 import re
 import subprocess
 from html.parser import HTMLParser
@@ -23,8 +25,14 @@ class Head(HTMLParser):
         self.og = []
         self.robots = []
         self.assets = []
+        self.ids = set()
+        self.fragments = set()
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if a.get("id"):
+            self.ids.add(a["id"])
+        if tag in {"a", "use"} and (a.get("href") or "").startswith("#"):
+            self.fragments.add(a["href"][1:])
         if tag == "head":
             self.in_head = True
         if self.in_head and tag == "link" and "canonical" in a.get("rel", "").split():
@@ -41,8 +49,24 @@ class Head(HTMLParser):
         if tag == "head":
             self.in_head = False
 
+def git(*parts):
+    return subprocess.check_output(["git", "-C", str(ROOT), *parts])
+
+def route_ids(text):
+    # Each entry in this site's ironRoutes table is an array with a stable public #art-… URL.
+    table = re.search(r"\bconst\s+ironRoutes\s*=\s*\{(.*?)\}\s*;", text, re.S)
+    if not table:
+        raise ValueError("Cannot read the ironRoutes table")
+    names = re.findall(r"""(?:^|,)\s*['"]?([\w-]+)['"]?\s*:\s*\[""", table.group(1))
+    if not names or len(names) != len(set(names)):
+        raise ValueError("Empty or duplicate gallery route")
+    return set(names)
+
 p = argparse.ArgumentParser()
 p.add_argument("--baseline", help="optional exact pre-migration commit; compare all published bytes")
+p.add_argument("--base", help="exact base SHA for every PR, including typo-only changes")
+p.add_argument("--level", choices=("1", "2", "3", "4"), default="4")
+p.add_argument("--decode", action="store_true", help="fully decode changed raster images")
 args = p.parse_args()
 html = (DOCS / "index.html").read_text(encoding="utf-8")
 head = Head()
@@ -50,6 +74,7 @@ head.feed(html)
 assert head.canonical == [URL], head.canonical
 assert head.og == [URL], head.og
 assert not any("noindex" in v or "none" in v for v in head.robots), head.robots
+assert head.fragments <= head.ids, ("broken fragment", head.fragments - head.ids)
 for ref in head.assets:
     u = urlsplit(ref)
     assert not (u.scheme or u.netloc or u.query or u.fragment), ref
@@ -62,11 +87,43 @@ assert len(root[0]) == 1 and root[0][0].tag == NS + "loc"
 assert root[0][0].text == URL
 assert sorted(p.relative_to(DOCS).as_posix() for p in DOCS.rglob("*.html")) == ["index.html"]
 for path in DOCS.rglob("*"):
-    if path.is_file() and path.suffix.lower() in {".html", ".js", ".css", ".svg"}:
+    if path.is_file() and path.suffix.lower() in {".html", ".htm", ".js", ".mjs", ".cjs", ".css", ".svg", ".json"}:
         assert not ANALYTICS.search(path.read_text(encoding="utf-8")), path
+if args.base:
+    if not re.fullmatch(r"[a-f0-9]{40}", args.base):
+        raise ValueError("An exact base SHA is required")
+    before = route_ids(git("show", f"{args.base}:docs/routes.js").decode())
+    now = route_ids((DOCS / "routes.js").read_text(encoding="utf-8"))
+    assert before <= now, ("lost gallery routes", sorted(before - now))
+    assert {"home", "collection", "story", "food", "amount", "quiz"} <= head.ids, "lost section"
+    changed = git("diff", "--name-only", "--no-renames", "-z", args.base, "HEAD", "--", "docs/").decode().split("\0")
+    raster = []
+    for name in filter(None, changed):
+        path = ROOT / name
+        if path.is_symlink() or not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"Removed, empty or linked publication file: {name}")
+        ext = path.suffix.lower()
+        if args.level in {"1", "2"} and ext in {".js", ".cjs", ".mjs", ".css"}:
+            raise ValueError(f"Browser tests required for {name}")
+        if ext == ".json":
+            json.loads(path.read_text(encoding="utf-8"))
+        if ext == ".svg":
+            root = ET.parse(path).getroot()
+            assert root.tag == "{http://www.w3.org/2000/svg}svg", name
+        if ext in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".ico"}:
+            raster.append(path)
+    if args.decode:
+        from PIL import Image
+        for path in raster:
+            with Image.open(path) as image:
+                image.verify()
+            with Image.open(path) as image:
+                image.load()
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+            print("raster=" + ("true" if raster else "false"), file=f)
+    print(f"Level {args.level}: {len(now)} gallery routes, {len(raster)} changed raster images.")
 if args.baseline:
-    def git(*parts):
-        return subprocess.check_output(["git", "-C", str(ROOT), *parts])
     old = git("show", f"{args.baseline}:docs/index.html")
     stripped = (DOCS / "index.html").read_bytes().replace(("\n" + CANON + "\n" + OG).encode(), b"", 1)
     assert stripped == old, "only the canonical and og:url additions may change index.html"

@@ -38,6 +38,16 @@ const server = http.createServer((req,res)=>{
       assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'),'https://djnaoyaman.github.io/tetsugaku-collection/');
       assert.equal(await page.locator('#lead').count(),1);
       assert.ok(await page.locator('#collection').innerText());
+      if (process.env.LEVEL === '4') {
+        // The site is a single page. An intact index.html can still hide lost works.
+        const routes = await page.evaluate(() => Object.keys(ironRoutes));
+        const rendered = await page.locator('#collection [data-art-id]').evaluateAll(
+          cards => cards.map(card => card.dataset.artId)
+        );
+        assert.ok(routes.length > 0, 'empty collection');
+        assert.deepEqual(rendered.sort(), routes.sort(), 'one gallery card for every route');
+        console.log(viewport.width+'px: '+routes.length+' public gallery entries rendered');
+      }
       assert.ok(await page.locator('#foodtitle').innerText());
       assert.ok(await page.locator('#quiztitle').innerText());
       await page.locator('#level').click();
