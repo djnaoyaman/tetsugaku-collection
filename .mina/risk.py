@@ -17,6 +17,7 @@ RASTER = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif', '.ico'}
 HTML = {'.html', '.htm'}
 CODE = {'.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.css', '.scss', '.svg'}
 CONTROL = re.compile(r'(^|[/_.-])(ga4?|gtm|gsc|mina|analytics|tracking|consent|measure(?:ment)?|privacy|cookie|robots|cname|redirects?|build|deploy|generate|rebuild|publish|config|manifest|service-worker|sw|routes?)(?=[/_.-]|$)',re.I)
+MEASUREMENT = re.compile(r'(^|[/_.-])(ga4?|gtm|gsc|mina|analytics|tracking|consent|measure(?:ment)?|privacy|cookie)(?=[/_.-]|$)',re.I)
 TRACK = re.compile(r'googletagmanager|google-analytics|\bgtag\s*\(|\bGTM-[A-Z0-9]+\b|\bG-[A-Z0-9]{8,}\b|\bdataLayer\b|sendBeacon\s*\(',re.I)
 VERSION = re.compile(r'\?v=[a-f0-9]{10}(?=["\'])')
 KIKI_DERIVED = {'llms.txt','llms-full.txt','book.js','directory.js','routes.json','sitemap.xml','sitemap.txt'}
@@ -49,13 +50,15 @@ class Page(HTMLParser):
         super().__init__(convert_charrefs=False)
         self.shape=[]; self.text=[]; self.controls=[]; self.active=[]; self.refs=[]
         self.ids=set(); self.articles=0; self.robots=[]; self.canon=[]; self.tracking=[]
-        self.base=''; self.locks=[]; self.body=False
-        self.feed(raw); self.close()
+        self.base=''; self.locks=[]; self.body=False; self.targets=set(); self.fragments=set()
+        self.original=raw; self.feed(raw); self.close()
     def handle_starttag(self,tag,attrs):
         a=dict(attrs); src=a.get('src') or ''; href=a.get('href') or ''
         token=self.get_starttag_text()
         self.shape.append(token)
         if tag=='body': self.body=True
+        if a.get('id'): self.targets.add(a['id'])
+        if tag=='a' and href.startswith('#') and len(href)>1: self.fragments.add(unquote(href[1:]))
         if tag in SENSITIVE: self.locks.append(tag)
         if tag=='article':
             self.articles+=1
@@ -68,7 +71,7 @@ class Page(HTMLParser):
             self.active.append(token)
         if (tag=='meta' and a.get('http-equiv')) or tag=='base' or (tag=='script' and CONTROL.search(src)):
             self.controls.append(token)
-        if tag=='script' and (CONTROL.search(src) or TRACK.search(src)): self.tracking.append(src.split('?')[0])
+        if tag=='script' and (MEASUREMENT.search(src.split('?')[0]) or TRACK.search(src)): self.tracking.append(src.split('?')[0])
         if src: self.refs.append(src)
         if a.get('poster'): self.refs.append(a['poster'])
         if tag in ('a','area','link') and href and not href.startswith('#'): self.refs.append(href)
@@ -82,7 +85,8 @@ class Page(HTMLParser):
         if not self.body or self.locks:
             self.shape.append(('fixed',d))
             if 'script' in self.locks or 'style' in self.locks: self.active.append(d)
-            if 'script' in self.locks and TRACK.search(d): self.controls.append(d)
+            if 'script' in self.locks and TRACK.search(d):
+                self.controls.append(d); self.tracking.append('inline-measurement')
         else:
             self.shape.append(('text',bool(d.strip()))); self.text.append(d)
     def handle_decl(self,d): self.shape.append(('decl',d))
@@ -95,16 +99,28 @@ class Page(HTMLParser):
         return {x for x in links if x is not None and x not in paths and x+'/index.html' not in paths}
     def private(self):
         return any(re.search(r'\b(noindex|none)\b',x) for x in self.robots)
+def outside_articles(page):
+    out=[]; depth=0
+    for token in page.shape:
+        if isinstance(token,str) and re.match(r'<article(?:\s|>)',token,re.I): depth+=1
+        if not depth: out.append(token)
+        if token=='</article>': depth-=1
+    return out if depth==0 else None
 def html_level(old,new):
     if old is None:
-        if new.active or new.controls or new.private(): return 4 if new.private() or new.tracking else 3
+        if new.private() or new.controls or new.tracking: return 4
+        if new.active: return 3
         return 2
     if (old.controls,old.robots,old.canon)!=(new.controls,new.robots,new.canon): return 4
     if old.active!=new.active: return 3
     if old.shape==new.shape and len(old.text)==len(new.text):
         diffs=[size_delta(a,b) for a,b in zip(old.text,new.text) if a!=b]
         return 1 if sum(diffs)<=40 and len(diffs)<=3 else 2
-    if new.articles>old.articles and old.ids<=new.ids: return 2
+    if new.articles>old.articles and old.ids<=new.ids and outside_articles(old)==outside_articles(new) and outside_articles(new) is not None:
+        # Match every old article, including its attributes, before accepting an append.
+        articles=re.compile(r'<article(?:\s[^>]*)?>.*?</article>',re.I|re.S)
+        before=articles.findall(old.original); after=articles.findall(new.original)
+        if len(before)==old.articles and len(after)==new.articles and not (Counter(before)-Counter(after)): return 2
     return 3
 def file_level(path,old,new):
     suffix=PurePosixPath(path).suffix.lower()
@@ -135,7 +151,7 @@ def scan(base,head,profile,config):
         if p not in after:
             if rel is not None or PurePosixPath(p).name in {'.nojekyll','CNAME'}: errors.append('published file removed: '+p)
             levels[p]=4; continue
-        if after[p][0] not in ('100644','100755') or p in before and before[p][0]!=after[p][0]:
+        if after[p][0] not in ('100644','100755'):
             levels[p]=4
             if rel is not None and after[p][0] not in ('100644','100755'): errors.append('non-file at public path: '+p)
             continue
@@ -161,6 +177,7 @@ def scan(base,head,profile,config):
                 errors.extend('new broken reference: '+p+' -> '+x for x in sorted(missing))
                 if len(cur.canon)>1: errors.append('duplicate canonical: '+p)
                 if prev:
+                    if (prev.targets & cur.fragments) - cur.targets: errors.append('removed anchor target: '+p)
                     if prev.canon and prev.canon!=cur.canon: errors.append('canonical changed: '+p)
                     if prev.private()!=cur.private(): errors.append('indexability changed: '+p)
                     if Counter(prev.tracking)-Counter(cur.tracking): errors.append('measurement script removed: '+p)
@@ -186,6 +203,8 @@ def scan(base,head,profile,config):
             if rel is not None and ext=='.json': json.loads(new)
             if rel is not None and p.endswith('robots.txt') and old and old!=new:
                 if re.findall(r'(?im)^\s*(?:User-agent|Disallow|Allow|Sitemap)\s*:.*',old)!=re.findall(r'(?im)^\s*(?:User-agent|Disallow|Allow|Sitemap)\s*:.*',new): errors.append('robots publication policy changed: '+p)
+    for p in changed:
+        if p in before and p in after and before[p][0]!=after[p][0]: levels[p]=4
     level=max(levels.values(),default=4)
     if level==1 and sum(p.endswith(('.html','.htm')) for p in levels)>3: level=2
     if errors: level=4
@@ -204,6 +223,11 @@ def tests():
     for p in ['mina-measure.js','.github/workflows/qa.yml','build.py','data.unknown','robots.txt','routes.json']:
         assert file_level(p,None,'x')==4
     assert file_level('a.html',html('old'),None)==4
+    article='<article id="a">one</article>'
+    added=article+'<article id="b">two</article>'
+    assert file_level('x.html',html(article),html(added))==2
+    assert file_level('x.html',html(article),html(added).replace('<p>', '<p class="layout">'))==3
+    assert file_level('x.html',None,html('<script>gtag("e")</script>'))==4
     print('Tier routing self-test passed')
 def main():
     parser=argparse.ArgumentParser()

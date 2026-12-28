@@ -43,7 +43,15 @@ def check():
         head=commit(changes)
         result=scan(base,head,'auto',config)
         assert (result['level'],bool(result['errors']))==(level,blocked),result
-    print(len(trials),'Git change fixtures passed')
+    git('checkout','--quiet','--detach',base)
+    Path(key).chmod(0o755)
+    blocked=commit({key:typo.replace('</head>','<meta name="robots" content="noindex"></head>')})
+    assert scan(base,blocked,'auto',config)['errors']
+    git('checkout','--quiet','--detach',base)
+    with_inline=commit({key:page.replace('</head>','<script>gtag("event")</script></head>')})
+    stripped=commit({key:page})
+    assert scan(with_inline,stripped,'auto',config)['errors']
+    print(len(trials)+2,'Git change fixtures passed')
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:
         os.chdir(tmp); check()
