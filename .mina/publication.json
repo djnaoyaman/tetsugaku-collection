@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "public_root": "docs",
+  "site_url": "https://djnaoyaman.github.io/tetsugaku-collection/",
+  "source_mode": "static",
+  "analytics_mode": "search-only",
+  "exclude": [],
+  "required_files": ["index.html", "sitemap.xml", "routes.js", "collection.js"],
+  "required_repo_files": ["tests/check-search.py", "tests/check-search-browser.cjs", ".github/workflows/search-only-qa.yml"]
+}
