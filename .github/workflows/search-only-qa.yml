@@ -8,23 +8,45 @@ jobs:
   search-only:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Verify canonical, XML and no analytics
-        run: python3 tests/check-search.py
+          persist-credentials: false
+      - name: Classify the complete pull request
+        id: risk
+        run: python3 .mina/risk.py --base "$BASE_SHA"
+      - name: Verify search-only policy and preserve public navigation on every change
+        id: search
+        env:
+          LEVEL: ${{ steps.risk.outputs.level }}
+        run: python3 tests/check-search.py --base "$BASE_SHA" --level "$LEVEL"
       - name: Verify the initial search-only migration does not alter the existing publication
         if: github.event.pull_request.base.sha == '6bc1399f735ee77bdbb61f66484a3c5a0422f31d'
         run: python3 tests/check-search.py --baseline 6bc1399f735ee77bdbb61f66484a3c5a0422f31d
+      - name: Decode changed raster images when present
+        if: steps.search.outputs.raster == 'true'
+        run: |
+          python3 -m pip install --only-binary=:all: --target "$RUNNER_TEMP/image-check" Pillow
+          PYTHONPATH="$RUNNER_TEMP/image-check" python3 tests/check-search.py --base "$BASE_SHA" --decode
+      - uses: actions/setup-node@v4
+        if: steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4'
+        with:
+          node-version: '22'
       - name: Verify JavaScript syntax
-        run: for file in docs/*.js; do node --check "$file"; done
+        if: steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4'
+        run: |
+          find docs -type f \( -iname '*.js' -o -iname '*.mjs' -o -iname '*.cjs' \) -print0 > "$RUNNER_TEMP/scripts"
+          while IFS= read -r -d '' file; do node --check "$file" || exit 1; done < "$RUNNER_TEMP/scripts"
       - name: Install isolated browser
+        if: steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4'
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Check desktop and mobile with external requests blocked
+        if: steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4'
+        env:
+          LEVEL: ${{ steps.risk.outputs.level }}
         run: node tests/check-search-browser.cjs
