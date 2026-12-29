@@ -1,4 +1,4 @@
-"""Verify search-only publication without sending any network traffic."""
+"""Verify canonical publication and strictly isolated opt-in counting without network traffic."""
 import argparse
 import json
 import os
@@ -86,9 +86,26 @@ assert len(root) == 1 and root[0].tag == NS + "url"
 assert len(root[0]) == 1 and root[0][0].tag == NS + "loc"
 assert root[0][0].text == URL
 assert sorted(p.relative_to(DOCS).as_posix() for p in DOCS.rglob("*.html")) == ["index.html"]
+mode=json.loads((ROOT/".mina/publication.json").read_text())["analytics_mode"]
+assert mode in {"search-only","consent","excluded"}, mode
 for path in DOCS.rglob("*"):
     if path.is_file() and path.suffix.lower() in {".html", ".htm", ".js", ".mjs", ".cjs", ".css", ".svg", ".json"}:
-        assert not ANALYTICS.search(path.read_text(encoding="utf-8")), path
+        src = path.read_text(encoding="utf-8")
+        if mode == "consent" and path == DOCS / "mina-measure.js":
+            assert src.count("tag('event','page_view'") == 1, "only one generic page view declaration"
+            assert "frame.sandbox = 'allow-scripts'" in src and "allow-same-origin" not in src
+            assert "page_title:'MINA',page_referrer:''" in src
+            assert "frame.srcdoc" in src and "frame.referrerPolicy = 'no-referrer'" in src
+            assert "window.dataLayer" in src and "document.head.append(s)" in src
+            assert src.count("https://www.googletagmanager.com/gtm.js?id=") == 1
+        else:
+            assert not ANALYTICS.search(src), path
+if mode == "consent":
+    assert html.count('src="mina-measure.js"') == 1
+    assert html.count('data-mina-consent') == 1
+    assert '成人・保護者として許可する' in html and '許可しない・取り消す' in html
+    assert '作品ごとの閲覧・操作、年齢や区分、食事・健康情報、入力、回答、結果、履歴は送信しません。' in html
+    assert 'content="no-referrer"' in html
 if args.base:
     if not re.fullmatch(r"[a-f0-9]{40}", args.base):
         raise ValueError("An exact base SHA is required")
@@ -122,6 +139,7 @@ if args.base:
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
             print("raster=" + ("true" if raster else "false"), file=f)
+            print("analytics_mode=" + mode, file=f)
     print(f"Level {args.level}: {len(now)} gallery routes, {len(raster)} changed raster images.")
 if args.baseline:
     old = git("show", f"{args.baseline}:docs/index.html")
@@ -132,4 +150,4 @@ if args.baseline:
         if path != "docs/index.html":
             assert (ROOT / path).read_bytes() == git("show", f"{args.baseline}:{path}"), path
     assert set(p.relative_to(ROOT).as_posix() for p in DOCS.rglob("*") if p.is_file()) == set(filter(None, paths)) | {"docs/sitemap.xml"}
-print("Search-only QA: one canonical URL, XML, existing assets, zero analytics signatures; baseline comparison if requested.")
+print("Publication QA: one canonical URL, XML, existing assets, no analytics outside the consent-isolated module; baseline comparison if requested.")

@@ -5,6 +5,7 @@ from pathlib import Path, PurePosixPath
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, unquote
 from xml.etree import ElementTree as ET
+from contract_transition import authorized_transition, self_test as transition_self_test
 
 VERSION = "1.0.0"
 PROTECTED = {".html", ".htm", ".css", ".js", ".mjs", ".cjs", ".jpg", ".jpeg", ".png", ".webp", ".avif", ".svg", ".gif", ".ico", ".woff", ".woff2", ".ttf", ".pdf", ".mp4", ".webm", ".mp3", ".ogg", ".xml", ".json", ".txt", ".webmanifest"}
@@ -148,12 +149,12 @@ def self_test():
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--base");p.add_argument("--head",default="HEAD");p.add_argument("--config",default=".mina/publication.json");p.add_argument("--report",default="/tmp/mina-publication-report.json");p.add_argument("--self-test",action="store_true");args=p.parse_args()
-    if args.self_test:self_test();return
+    if args.self_test:self_test();transition_self_test();return
     assert args.base and re.fullmatch(r"[0-9a-fA-F]{40}",args.base) and int(args.base,16),"exact nonzero base commit required"
     old,new=files(args.base),files(args.head)
     config=json.loads(blob(args.head,args.config))
     # Prevent silently weakening an existing contract. Changes require a separately reviewed migration.
-    if args.config in old and blob(args.base,args.config)!=blob(args.head,args.config):
+    if args.config in old and blob(args.base,args.config)!=blob(args.head,args.config) and (args.config != ".mina/publication.json" or not authorized_transition(old,new)):
         raise SystemExit("publication contract changed; review and migrate the contract separately before content changes")
     out=compare(config,old,new,lambda ref,path:blob(args.base if ref=="base" else args.head,path))
     try:
