@@ -1,0 +1,83 @@
+{
+  "site": "tetsugaku-collection",
+  "old_contract": {
+    "version": "1.0.0",
+    "public_root": "docs",
+    "site_url": "https://djnaoyaman.github.io/tetsugaku-collection/",
+    "source_mode": "static",
+    "analytics_mode": "search-only",
+    "exclude": [],
+    "required_files": [
+      "index.html",
+      "sitemap.xml",
+      "routes.js",
+      "collection.js"
+    ],
+    "required_repo_files": [
+      "tests/check-search.py",
+      "tests/check-search-browser.cjs",
+      ".github/workflows/search-only-qa.yml"
+    ]
+  },
+  "new_contract": {
+    "version": "1.0.0",
+    "public_root": "docs",
+    "site_url": "https://djnaoyaman.github.io/tetsugaku-collection/",
+    "source_mode": "static",
+    "analytics_mode": "consent",
+    "exclude": [],
+    "required_files": [
+      "index.html",
+      "sitemap.xml",
+      "routes.js",
+      "collection.js",
+      "mina-measure.js",
+      "mina-consent.css"
+    ],
+    "required_repo_files": [
+      "tests/check-search.py",
+      "tests/check-search-browser.cjs",
+      ".github/workflows/search-only-qa.yml",
+      "tests/check-consent-browser.cjs",
+      "tests/check-consent-vm.cjs",
+      ".mina/contract_transition.py",
+      ".mina/transition-seal.json"
+    ]
+  },
+  "guards": [
+    ".github/workflows/mina-publication.yml",
+    ".github/workflows/search-only-qa.yml",
+    ".mina/contract_transition.py",
+    ".mina/live.py",
+    ".mina/publish_guard.py",
+    ".mina/risk.py",
+    ".mina/test_risk.py",
+    ".mina/transition-seal.json",
+    "tests/check-consent-browser.cjs",
+    "tests/check-consent-vm.cjs",
+    "tests/check-search-browser.cjs",
+    "tests/check-search.py"
+  ],
+  "delta": {
+    ".mina/publication.json": {
+      "before": "948988fd9bfd3424ed640e4323843844e9c88f41",
+      "after": "678c176948293ffff12e7f1965d57ff573e8f8aa"
+    },
+    "docs/book.js": {
+      "before": "26a01ac03e6baf27015c352da4d93b7befd58b9e",
+      "after": "a006baa44a0fae835d67bb821b6bf624cf36dc0e"
+    },
+    "docs/index.html": {
+      "before": "ce65d97e4bc7d2e0e7a9b9a7203c291d991cf956",
+      "after": "23f94b1444ba6ba637dc81ded4a6d56e1485972a"
+    },
+    "docs/mina-consent.css": {
+      "before": null,
+      "after": "4cd36d4ede080450318848091b6b84934a557c98"
+    },
+    "docs/mina-measure.js": {
+      "before": null,
+      "after": "07d41715a276fba22650be989f4b5d9afe8739fa"
+    }
+  }
+}

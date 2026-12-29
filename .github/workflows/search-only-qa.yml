@@ -18,7 +18,7 @@ jobs:
       - name: Classify the complete pull request
         id: risk
         run: python3 .mina/risk.py --base "$BASE_SHA"
-      - name: Verify search-only policy and preserve public navigation on every change
+      - name: Verify publication privacy policy and preserve public navigation on every change
         id: search
         env:
           LEVEL: ${{ steps.risk.outputs.level }}
@@ -50,3 +50,11 @@ jobs:
         env:
           LEVEL: ${{ steps.risk.outputs.level }}
         run: node tests/check-search-browser.cjs
+
+      - name: Verify generic-only opt-in counting in an isolated browser
+        if: (steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4') && steps.search.outputs.analytics_mode == 'consent'
+        run: node tests/check-consent-browser.cjs
+
+      - name: Verify the consent and exclusion state machine without network requests
+        if: steps.risk.outputs.level == '4' && steps.search.outputs.analytics_mode == 'consent'
+        run: node tests/check-consent-vm.cjs
