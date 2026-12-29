@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const code=fs.readFileSync(path.join(__dirname,'../docs/mina-measure.js'),'utf8');
 const site='https://djnaoyaman.github.io/tetsugaku-collection/',key='mina:consent:tetsugaku_collection:v1';
-function storage(data={}){let m=new Map(Object.entries(data));return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,''+v)}}
+function storage(data={}){let m=new Map(Object.entries(data));return {get length(){return m.size},key:i=>[...m.keys()][i]??null,getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,''+v),removeItem:k=>m.delete(k)}}
 function run(opt={}){
  const handlers={},documentHandlers={},frames=[];let attempts=0;
  const location=new URL(site+(opt.suffix||''));
@@ -19,7 +19,7 @@ function run(opt={}){
  const local=storage(opt.local),session=storage(opt.session);
  const ctx={window,location,document:doc,navigator:{webdriver:false,userAgent:'Chrome',...opt.nav},
   URLSearchParams,localStorage:local,sessionStorage:session};
- if(opt.throwStorage)ctx.localStorage={getItem(){throw Error('blocked')},setItem(){throw Error('blocked')}};
+ if(opt.throwStorage)ctx.localStorage={get length(){throw Error('blocked')},getItem(){throw Error('blocked')},setItem(){throw Error('blocked')}};
  vm.runInNewContext(code,ctx);
  return {yes,no,frames,status,window,local,session,location,handlers,documentHandlers,get attempts(){return attempts}};
 }
@@ -52,6 +52,9 @@ const tests=[
  {session:{'mina_no_track':'ON'}},{cookie:'mina.kikizake.internal=1'},{cookie:'mina:preview=YES'},{cookie:'analytics_consent=DENIED'},
  {suffix:'#release=preview'},{suffix:'#analytics=0'},{suffix:'#/PREVIEW'},{suffix:'#%70review'},{suffix:'#art-stars%3Ftest%3D1'},
  {suffix:'#art-stars?unrecognized=private'},{suffix:'#%broken'}, {suffix:'#previewabc'}, {suffix:'#testfoo'}, {suffix:'#art-stars&previewabc'},
+ {local:{'MINA:PREVIEW':'YES'}},{session:{'ANALYTICS_CONSENT':'DENIED'}},{cookie:'MINA.KIKIZAKE.INTERNAL=TRUE'},
+ {local:{'MINA:OPT-OUT':'TRUE'}},{session:{'MINA:TEST':'ON'}},{cookie:'ANALYTICS_CONSENT= denied'},
+ {session:{'sanrei_analytics_debug':'1'}},{window:{'GA-DISABLE-G-OLD':true}},
  {nav:{userAgent:'bingbot'}},{nav:{userAgent:'ChatGPT-User'}},{nav:{userAgent:'Google-InspectionTool'}},{nav:{doNotTrack:'yes'}}
 ];
 for(const opts of tests){
@@ -73,6 +76,29 @@ for(const suffix of ['#release=preview','#analytics=0','#/PREVIEW','#%70review',
  a.location.hash=suffix;a.handlers.hashchange();assert.equal(a.frames[0].removed,true,suffix);
  a.location.hash='art-stars';a.handlers.hashchange();assert.equal(a.attempts,1,suffix);
 }
+// Every production/preview marker must latch in the tab, even when external
+// tooling clears it or a document reload follows. Older opt-outs still block.
+const internalMarkers=[
+ ['local','MINA:PRODUCTION','1'],['session','MINA:PREVIEW','YES'],
+ ['session','mina:test','ON'],['session','sanrei_analytics_debug','1'],
+ ['cookie','MINA.KIKIZAKE.INTERNAL','TRUE'],['cookie','mina_internal','1'],
+ ['window','__MINA_INTERNAL__',true]
+];
+for(const [kind,name,val] of internalMarkers){
+ let cfg={local:{[key]:'granted'}};
+ if(kind==='cookie')cfg.cookie=name+'='+val;
+ else if(kind==='window')cfg.window={[name]:val};
+ else cfg[kind]={...cfg[kind],[name]:val};
+ let a=run(cfg);
+ assert.equal(a.attempts,0,name);
+ assert.equal(a.session.getItem('mina:tetsugaku_collection:internal'),'1',name);
+ if(kind==='cookie') a.window.document.cookie='';
+ else if(kind==='window')a.window[name]=false;
+ else a[kind].removeItem(name);
+ a.handlers.storage();a.yes.click();assert.equal(a.attempts,0,name+' cleared');
+ a=run({local:{[key]:'granted'},session:{'mina:tetsugaku_collection:internal':'1'}});
+ assert.equal(a.attempts,0,name+' reloaded');
+}
 a=run({prerender:true,local:{[key]:'granted'}});assert.equal(a.attempts,0);
 a.window.document.prerendering=false;a.documentHandlers.prerenderingchange();assert.equal(a.attempts,1);
-console.log('VM policy: '+tests.length+' exclusions, 1 generic consented PV, revoke/regrant, hash persistence (5 reload + 5 post-consent), and prerender; zero real network.');
+console.log('VM policy: '+tests.length+' exclusions, 1 generic consented PV, revoke/regrant, hash persistence (5 reload + 5 post-consent), 7 persisted production markers, and prerender; zero real network.');
