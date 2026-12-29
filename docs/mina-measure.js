@@ -27,7 +27,7 @@
   function forbidden(key,value) {
     key=String(key).trim().toLowerCase();
     if (internal(key) && on(value)) {
-      if (production(key)) locked=true;
+      if (production(key)) { locked=true; shareProduction(); }
       return true;
     }
     return key==='analytics_consent' && denied(value);
@@ -50,10 +50,26 @@
   }
   const flag = key => /^(?:qa|debug|preview|test|analytics|release|mina_preview|mina_internal|mina_no_track|gtm|gtag)(?:$|[-_])/i.test(key);
   const legacyFlag = key => /^(?:preview|debug|qa|test|gtm_|mina_internal|mina_no_track|mina_preview|q$|search$|query$|keyword$)/i.test(key);
+  // Carry explicit production/preview state across MINA sites in this tab.
+  // Ordinary user queries and anchors remain local exclusions, not shared markers.
+  const explicitProduction = key => /^(?:preview|debug|qa|test|gtm_|mina_internal|mina_preview)/i.test(key) ||
+    /^(?:analytics|release|gtm|gtag)(?:$|[-_])/i.test(key);
+  const productionParams = raw => [...new URLSearchParams(raw)].some(([k,v]) =>
+    explicitProduction(k) || (/^via$/i.test(k) && /^test$/i.test(v)));
+  function shareProduction() {
+    sessionStorage.setItem('mina:preview','1');
+    sessionStorage.setItem('mina:production','1');
+  }
   // Public anchors are ordinary document navigation; any query-like fragment
   // is excluded, even if encoded or later erased by an application route.
   function observe() {
     const fragment=decodeURIComponent(location.hash.slice(1)).replace(/^\/+/, '');
+    const queryPart = fragment.includes('?') ? fragment.slice(fragment.indexOf('?')+1) : fragment;
+    const fragmentKey = fragment.split(/[?=&]/,1)[0];
+    if (productionParams(location.search) || productionParams(queryPart) || explicitProduction(fragmentKey)) {
+      locked=true;
+      shareProduction();
+    }
     if (location.search || /[?=]/.test(fragment) || legacyFlag(fragment) || flag(fragment) ||
         [...new URLSearchParams(fragment).keys()].some(k => flag(k)||legacyFlag(k))) locked=true;
     if (sessionStorage.getItem(LOCK)==='1') locked=true;
@@ -63,7 +79,7 @@
     try {
       observe();
       const localDeny=storageBlocked(localStorage), sessionDeny=storageBlocked(sessionStorage), cookieDeny=cookieBlocked();
-      if (window.__MINA_INTERNAL__) locked=true;
+      if (window.__MINA_INTERNAL__) { locked=true; shareProduction(); }
       if (locked) sessionStorage.setItem(LOCK,'1');
       return !locked && canonical() && path() && location.origin === 'https://djnaoyaman.github.io' &&
         !navigator.webdriver && !/Codex|ChatGPT|Playwright|Headless|Googlebot|Google-InspectionTool|bingbot|crawler|spider/i.test(navigator.userAgent || '') &&
