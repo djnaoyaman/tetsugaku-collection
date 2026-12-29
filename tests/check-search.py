@@ -102,6 +102,7 @@ for path in DOCS.rglob("*"):
             assert not ANALYTICS.search(src), path
 if mode == "consent":
     assert html.count('src="mina-measure.js"') == 1
+    assert re.search(r'<script\s+defer\s+src="mina-measure.js"', html).start() == html.index('<script'), "Consent exclusions must latch before any application script can normalize a preview URL"
     assert html.count('data-mina-consent') == 1
     assert '成人・保護者として許可する' in html and '許可しない・取り消す' in html
     assert '作品ごとの閲覧・操作、年齢や区分、食事・健康情報、入力、回答、結果、履歴は送信しません。' in html

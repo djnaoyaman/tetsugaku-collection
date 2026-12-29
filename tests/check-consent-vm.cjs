@@ -46,13 +46,33 @@ const tests=[
  {local:{'mina:production':'1'}},{local:{'mina:opt-out':'1'}}, {session:{'mina:tetsugaku_collection:internal':'1'}},
  {window:{__MINA_INTERNAL__:true}},{nav:{webdriver:true}},{nav:{globalPrivacyControl:true}},
  {nav:{userAgent:'HeadlessChrome'}},{nav:{doNotTrack:'1'}},{cookie:'mina_internal=1'},
- {throwStorage:true},{frame:true},{path:'/tetsugaku-collection/private/'},{canonical:'https://example.org/private/'},{noindex:true}
+ {throwStorage:true},{frame:true},{path:'/tetsugaku-collection/private/'},{canonical:'https://example.org/private/'},{noindex:true},
+ {session:{analytics_consent:'denied'}},{local:{analytics_consent:'DENIED'}},{session:{analytics_consent:' DENIED '}},
+ {local:{'mina:opt-out':'TRUE'}},{local:{'mina:opt-out':'yes'}},{session:{'mina:preview':'1'}},
+ {session:{'mina_no_track':'ON'}},{cookie:'mina.kikizake.internal=1'},{cookie:'mina:preview=YES'},{cookie:'analytics_consent=DENIED'},
+ {suffix:'#release=preview'},{suffix:'#analytics=0'},{suffix:'#/PREVIEW'},{suffix:'#%70review'},{suffix:'#art-stars%3Ftest%3D1'},
+ {suffix:'#art-stars?unrecognized=private'},{suffix:'#%broken'}, {suffix:'#previewabc'}, {suffix:'#testfoo'}, {suffix:'#art-stars&previewabc'},
+ {nav:{userAgent:'bingbot'}},{nav:{userAgent:'ChatGPT-User'}},{nav:{userAgent:'Google-InspectionTool'}},{nav:{doNotTrack:'yes'}}
 ];
 for(const opts of tests){
  let a=run({...opts,local:{[key]:'granted',...opts.local}});
  assert.equal(a.attempts,0,JSON.stringify(opts)); if(a.yes.click)a.yes.click();
  assert.equal(a.attempts,0,JSON.stringify(opts));
 }
+for(const suffix of ['?preview=1#art-stars','#release=preview','#analytics=0','#%broken','#art-stars%3Ftest%3D1']){
+ let a=run({suffix,local:{[key]:'granted'}});
+ assert.equal(a.attempts,0,suffix);
+ assert.equal(a.session.getItem('mina:tetsugaku_collection:internal'),'1',suffix);
+ a.location.search='';a.location.hash='art-stars';a.handlers.hashchange();a.yes.click();
+ assert.equal(a.attempts,0,'corrupted preview normalized '+suffix);
+ a=run({local:{[key]:'granted'},session:{'mina:tetsugaku_collection:internal':'1'}});
+ assert.equal(a.attempts,0,'preview tab reload '+suffix);
+}
+for(const suffix of ['#release=preview','#analytics=0','#/PREVIEW','#%70review','#art-stars%3Ftest%3D1']){
+ let a=run({local:{[key]:'granted'}});assert.equal(a.attempts,1);
+ a.location.hash=suffix;a.handlers.hashchange();assert.equal(a.frames[0].removed,true,suffix);
+ a.location.hash='art-stars';a.handlers.hashchange();assert.equal(a.attempts,1,suffix);
+}
 a=run({prerender:true,local:{[key]:'granted'}});assert.equal(a.attempts,0);
 a.window.document.prerendering=false;a.documentHandlers.prerenderingchange();assert.equal(a.attempts,1);
-console.log('VM policy: '+tests.length+' exclusions, 1 generic consented PV, revoke/regrant, hash persistence and prerender; zero real network.');
+console.log('VM policy: '+tests.length+' exclusions, 1 generic consented PV, revoke/regrant, hash persistence (5 reload + 5 post-consent), and prerender; zero real network.');

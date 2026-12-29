@@ -19,14 +19,17 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 async function scenario(browser,opts,fn) {
   const tags=[], unknown=[], errors=[];
   const context = await browser.newContext({viewport:opts.viewport||{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce',userAgent:opts.ua||'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36'});
-  await context.addInitScript(({consent, flags, webdriver, gpc, marker}) => {
+  await context.addInitScript(({consent, flags, sessionFlags, cookie, dnt, webdriver, gpc, marker}) => {
     Object.defineProperty(navigator,'webdriver',{get:()=>!!webdriver});
     if(gpc) Object.defineProperty(navigator,'globalPrivacyControl',{get:()=>true});
+    if(dnt) Object.defineProperty(navigator,'doNotTrack',{get:()=>dnt});
     try {
       if(location.origin === 'https://djnaoyaman.github.io' && !sessionStorage.getItem('__fixture_started')) {
         sessionStorage.setItem('__fixture_started','1');
         if(consent) localStorage.setItem('mina:consent:tetsugaku_collection:v1',consent);
         for(const [k,v] of Object.entries(flags||{})) localStorage.setItem(k,v);
+        for(const [k,v] of Object.entries(sessionFlags||{})) sessionStorage.setItem(k,v);
+        if(cookie) document.cookie=cookie+'; path=/';
         if(marker) window.__MINA_INTERNAL__=true;
       }
     } catch {}
@@ -110,7 +113,13 @@ async function verify(page,tags) {
       {suffix:'?preview=1'},{suffix:'?PREVIEW=1'},{suffix:'?gtm_auth=1'},{suffix:'?q=secret'},
       {suffix:'?age=secret'},{suffix:'#art-x?test=1'},{suffix:'#GTm_preview=1'},
       {flags:{'analytics_consent':'denied'}},{flags:{'mina:production':'1'}},{flags:{'mina:opt-out':'1'}},
-      {marker:true},{webdriver:true},{gpc:true},{ua:'HeadlessChrome'}, {consent:'denied'}
+      {marker:true},{webdriver:true},{gpc:true},{ua:'HeadlessChrome'}, {consent:'denied'},
+      {sessionFlags:{analytics_consent:'denied'}},{flags:{analytics_consent:'DENIED'}},{sessionFlags:{analytics_consent:' DENIED '}},
+      {flags:{'mina:opt-out':'TRUE'}},{flags:{'mina:opt-out':'yes'}},{sessionFlags:{'mina:preview':'1'}},
+      {sessionFlags:{'mina_no_track':'ON'}},{cookie:'mina.kikizake.internal=1'},{cookie:'mina:preview=YES'},{cookie:'analytics_consent=DENIED'},
+      {suffix:'#release=preview'},{suffix:'#analytics=0'},{suffix:'#/PREVIEW'},{suffix:'#%70review'},{suffix:'#art-stars%3Ftest%3D1'},
+      {suffix:'#art-stars?unrecognized=private'},{suffix:'#%broken'}, {suffix:'#previewabc'}, {suffix:'#testfoo'}, {suffix:'#art-stars&previewabc'},{suffix:'?preview=1#art-stars'},
+      {ua:'bingbot'},{ua:'ChatGPT-User'},{ua:'Google-InspectionTool'},{dnt:'yes'}
     ];
     for(const opts of blocked) await scenario(browser,{consent:'granted',...opts},async(page,tags)=>{
       assert.equal(tags.length,0);assert.equal(await page.locator('[data-mina-count-frame]').count(),0);
@@ -123,6 +132,20 @@ async function verify(page,tags) {
       await page.evaluate(()=>history.replaceState(null,'',location.pathname));await page.reload();assert.equal(tags.length,0);assert.equal(await page.locator('[data-mina-count-frame]').count(),0);
     });
     await scenario(browser,{consent:'granted'},async(page,tags)=>{await verify(page,tags);await page.evaluate(()=>location.hash='test=1');await page.waitForTimeout(100);assert.equal(await page.locator('[data-mina-count-frame]').count(),0);assert.equal(tags.length,1);});
-    console.log('MINA generic PV: 2 viewports, 18 exclusions, one view per document, revoke/regrant, parent/data isolation; fake tag only.');
+    for(const suffix of ['?preview=1#art-stars','#release=preview','#analytics=0','#%broken','#art-stars%3Ftest%3D1']){
+      await scenario(browser,{suffix,consent:'granted'},async(page,tags)=>{
+        assert.equal(tags.length,0);assert.equal(await page.evaluate(()=>sessionStorage.getItem('mina:tetsugaku_collection:internal')),'1');
+        await page.evaluate(()=>history.replaceState(null,'',location.pathname+'#art-stars'));
+        await page.reload();assert.equal(tags.length,0);assert.equal(await page.locator('[data-mina-count-frame]').count(),0);
+      });
+    }
+    for(const hash of ['#release=preview','#analytics=0','#/PREVIEW','#%70review','#art-stars%3Ftest%3D1']){
+      await scenario(browser,{consent:'granted'},async(page,tags)=>{
+        await verify(page,tags);await page.evaluate(hash=>location.hash=hash,hash);await page.waitForTimeout(100);
+        assert.equal(await page.locator('[data-mina-count-frame]').count(),0);assert.equal(tags.length,1);
+        await page.evaluate(()=>location.hash='art-stars');await page.waitForTimeout(100);assert.equal(tags.length,1);
+      });
+    }
+    console.log('MINA generic PV: 2 viewports, 40 exclusions, five normalized/reloaded and five post-consent forbidden fragments, one view per document, revoke/regrant, parent/data isolation; fake tag only.');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
