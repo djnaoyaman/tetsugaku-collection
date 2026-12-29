@@ -102,3 +102,31 @@ for(const [kind,name,val] of internalMarkers){
 a=run({prerender:true,local:{[key]:'granted'}});assert.equal(a.attempts,0);
 a.window.document.prerendering=false;a.documentHandlers.prerenderingchange();assert.equal(a.attempts,1);
 console.log('VM policy: '+tests.length+' exclusions, 1 generic consented PV, revoke/regrant, hash persistence (5 reload + 5 post-consent), 7 persisted production markers, and prerender; zero real network.');
+
+const explicitCases=['?preview=1','?PREVIEW=1','?debug=1','?qa=1','?test=1','?gtm_auth=x','?gtm_preview=x','?release=preview','?analytics=0','?via=test','?MINA_INTERNAL=1','#/PREVIEW','#%70review','#art-stars?test=1','#art-stars%3Ftest%3D1','#art-stars&previewabc','#gtm_auth=x','#release=preview','#analytics=0'];
+for(const suffix of explicitCases){
+ let x=run({suffix,local:{[key]:'granted'}});
+ assert.equal(x.attempts,0,suffix);
+ assert.equal(x.session.getItem('mina:preview'),'1',suffix);
+ assert.equal(x.session.getItem('mina:production'),'1',suffix);
+ x.location.search='';x.location.hash='art-stars';x.handlers.hashchange();x.yes.click();assert.equal(x.attempts,0,suffix);
+ let y=run({local:{[key]:'granted'},session:{'mina:production':x.session.getItem('mina:production')}});
+ assert.equal(y.attempts,0,suffix);
+}
+const ordinary=['?age=secret','?q=preview','?search=test','?random=debug','#art-stars','#art-stars?random=preview','#art-stars?keyword=qa','#art-stars?age=secret','#%broken'];
+for(const suffix of ordinary){
+ let x=run({suffix,local:{[key]:'granted'}});
+ assert.equal(x.session.getItem('mina:preview'),null,suffix);
+ assert.equal(x.session.getItem('mina:production'),null,suffix);
+ assert.equal(x.attempts,suffix==='#art-stars'?1:0,suffix);
+}
+const markerCases=[{local:{'MINA:PRODUCTION':'1'}},{session:{'MINA:PREVIEW':'YES'}},{session:{'mina:test':'ON'}},{session:{'sanrei_analytics_debug':'1'}},{cookie:'MINA.KIKIZAKE.INTERNAL=TRUE'},{cookie:'mina_internal=1'},{window:{__MINA_INTERNAL__:true}}];
+for(const opts of markerCases){
+ let x=run({...opts,local:{[key]:'granted',...opts.local}});
+ assert.equal(x.attempts,0,JSON.stringify(opts));assert.equal(x.session.getItem('mina:preview'),'1');assert.equal(x.session.getItem('mina:production'),'1');
+}
+for(const opts of [{local:{'mina:opt-out':'1'}},{session:{'mina_no_track':'ON'}},{cookie:'analytics_consent=denied'},{suffix:'?mina_no_track=1'}]){
+ let x=run({...opts,local:{[key]:'granted',...opts.local}});
+ assert.equal(x.attempts,0);assert.equal(x.session.getItem('mina:preview'),null);assert.equal(x.session.getItem('mina:production'),null);
+}
+console.log('Shared tab gate: '+explicitCases.length+' explicit inputs, '+ordinary.length+' ordinary inputs, '+markerCases.length+' production markers and 4 opt-outs; no real network.');

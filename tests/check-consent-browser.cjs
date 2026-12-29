@@ -217,6 +217,36 @@ async function verify(page,tags) {
         await page.reload();assert.equal(tags.length,0);assert.equal(await page.locator('[data-mina-count-frame]').count(),0);
       });
     }
+    // Same-tab production exclusion must survive leaving this site's own lock.
+    // Both new and legacy shared keys are set, never while processing reader data.
+    const sharedKeys=()=>[sessionStorage.getItem('mina:preview'),sessionStorage.getItem('mina:production')];
+    for(const suffix of ['?PREVIEW=1','?via=test','?gtm_auth=x','#art-stars%3Ftest%3D1','#/PREVIEW','#release=preview','#analytics=0']) {
+      await scenario(browser,{suffix,consent:'granted'},async(page,tags)=>{
+        assert.equal(tags.length,0,suffix);
+        assert.deepEqual(await page.evaluate(sharedKeys),['1','1'],suffix);
+        await page.evaluate(()=>{
+          history.replaceState(null,'',location.pathname+'#art-stars');
+          sessionStorage.removeItem('mina:tetsugaku_collection:internal');
+        });
+        await page.reload({waitUntil:'load'});
+        assert.equal(tags.length,0,suffix);
+        assert.equal(await page.locator('[data-mina-count-frame]').count(),0,suffix);
+      });
+    }
+    for(const suffix of ['?age=secret','?q=preview','#art-stars?keyword=qa','#art-stars']) {
+      await scenario(browser,{suffix,consent:'granted'},async(page,tags)=>{
+        if(suffix==='#art-stars') {await verify(page,tags);assert.equal(tags.length,1);}
+        else assert.equal(tags.length,0);
+        assert.deepEqual(await page.evaluate(sharedKeys),[null,null],suffix);
+      });
+    }
+    for(const marker of [{flags:{'MINA:PRODUCTION':'TRUE'}},{cookie:'MINA.KIKIZAKE.INTERNAL=TRUE'},{marker:true}]) {
+      await scenario(browser,{...marker,consent:'granted'},async(page,tags)=>{
+        assert.equal(tags.length,0);
+        assert.deepEqual(await page.evaluate(sharedKeys),['1','1']);
+      });
+    }
+    console.log('MINA shared tab gate: 7 explicit inputs, 4 reader inputs and 3 production storage/cookie/window markers; zero real network.');
     console.log('MINA generic PV: 2 viewports, 47 exclusions, five normalized/reloaded and five post-consent forbidden fragments, 7 persisted production markers, one view per document, revoke/regrant, parent/data isolation; fake tag only.');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
