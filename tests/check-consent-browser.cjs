@@ -119,6 +119,9 @@ async function verify(page,tags) {
       {sessionFlags:{'mina_no_track':'ON'}},{cookie:'mina.kikizake.internal=1'},{cookie:'mina:preview=YES'},{cookie:'analytics_consent=DENIED'},
       {suffix:'#release=preview'},{suffix:'#analytics=0'},{suffix:'#/PREVIEW'},{suffix:'#%70review'},{suffix:'#art-stars%3Ftest%3D1'},
       {suffix:'#art-stars?unrecognized=private'},{suffix:'#%broken'}, {suffix:'#previewabc'}, {suffix:'#testfoo'}, {suffix:'#art-stars&previewabc'},{suffix:'?preview=1#art-stars'},
+      {flags:{'MINA:PREVIEW':'YES'}},{sessionFlags:{'ANALYTICS_CONSENT':'DENIED'}},{cookie:'MINA.KIKIZAKE.INTERNAL=TRUE'},
+      {flags:{'MINA:OPT-OUT':'TRUE'}},{sessionFlags:{'MINA:TEST':'ON'}},{cookie:'ANALYTICS_CONSENT=DENIED'},
+      {sessionFlags:{'sanrei_analytics_debug':'1'}},
       {ua:'bingbot'},{ua:'ChatGPT-User'},{ua:'Google-InspectionTool'},{dnt:'yes'}
     ];
     for(const opts of blocked) await scenario(browser,{consent:'granted',...opts},async(page,tags)=>{
@@ -146,6 +149,31 @@ async function verify(page,tags) {
         await page.evaluate(()=>location.hash='art-stars');await page.waitForTimeout(100);assert.equal(tags.length,1);
       });
     }
-    console.log('MINA generic PV: 2 viewports, 40 exclusions, five normalized/reloaded and five post-consent forbidden fragments, one view per document, revoke/regrant, parent/data isolation; fake tag only.');
+    // Clear actual storage/cookie/global staging markers, then reload without
+    // them. The original exclusion must remain even after a normal landing.
+    const persistedMarkers=[
+      ['localStorage','MINA:PRODUCTION','1'],['sessionStorage','MINA:PREVIEW','YES'],
+      ['sessionStorage','mina:test','ON'],['sessionStorage','sanrei_analytics_debug','1'],
+      ['cookie','MINA.KIKIZAKE.INTERNAL','TRUE'],['cookie','mina_internal','1'],
+      ['window','__MINA_INTERNAL__','1']
+    ];
+    for(const [kind,name,val] of persistedMarkers){
+      const opts={consent:'granted'};
+      if(kind==='cookie')opts.cookie=name+'='+val;
+      else if(kind==='window')opts.marker=true;
+      else opts[kind==='localStorage'?'flags':'sessionFlags']={[name]:val};
+      await scenario(browser,opts,async(page,tags)=>{
+        assert.equal(tags.length,0);assert.equal(await page.evaluate(()=>sessionStorage.getItem('mina:tetsugaku_collection:internal')),'1');
+        await page.evaluate(([kind,name])=>{
+          if(kind==='cookie')document.cookie=name+'=; path=/; max-age=0';
+          else if(kind==='window')window[name]=false;
+          else window[kind].removeItem(name);
+          window.dispatchEvent(new Event('storage'));
+        },[kind,name]);
+        await page.waitForTimeout(100);assert.equal(tags.length,0);
+        await page.reload();assert.equal(tags.length,0);assert.equal(await page.locator('[data-mina-count-frame]').count(),0);
+      });
+    }
+    console.log('MINA generic PV: 2 viewports, 47 exclusions, five normalized/reloaded and five post-consent forbidden fragments, 7 persisted production markers, one view per document, revoke/regrant, parent/data isolation; fake tag only.');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
