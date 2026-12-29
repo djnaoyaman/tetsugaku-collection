@@ -51,6 +51,10 @@ jobs:
           LEVEL: ${{ steps.risk.outputs.level }}
         run: node tests/check-search-browser.cjs
 
+      - name: Verify isolation harness against an opaque frame before any consent transition
+        if: (steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4')
+        run: node tests/check-consent-browser.cjs --harness-only
+
       - name: Verify generic-only opt-in counting in an isolated browser
         if: (steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4') && steps.search.outputs.analytics_mode == 'consent'
         run: node tests/check-consent-browser.cjs

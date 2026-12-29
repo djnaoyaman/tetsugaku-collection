@@ -11,15 +11,31 @@ const key = 'mina:consent:tetsugaku_collection:v1';
 const tagurl = 'https://www.googletagmanager.com/gtm.js?id=GTM-5C8NB8QH';
 const fields = {site_id:'tetsugaku_collection',site_category:'science',content_group:'site',content_id:'index',page_location:site,page_title:'MINA',page_referrer:'',send_to:'G-H8FLV1B8H1'};
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp','.xml':'application/xml; charset=utf-8'};
-const fake = `window.__testTag=true;window.__frameProbe={url:location.href, title:document.title, ref:document.referrer, base:document.baseURI,parent:false,storage:false};
+const fake = `window.__testTag=true;window.__frameProbe={url:location.href, title:document.title, ref:document.referrer, base:document.baseURI,parent:false,storage:false,serviceWorker:'unexpected'};
 try{void parent.document.title;window.__frameProbe.parent=true}catch{}
-try{void localStorage.length;window.__frameProbe.storage=true}catch{}`;
+try{void localStorage.length;window.__frameProbe.storage=true}catch{}
+try{void navigator.serviceWorker}catch(e){window.__frameProbe.serviceWorker=e.name}`;
 const fixtureImages = process.env.MINA_LOCAL_FIXTURE_IMAGES === '1'; // local text-only bundle, never used in CI
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jS9kAAAAASUVORK5CYII=','base64');
 async function scenario(browser,opts,fn) {
-  const tags=[], unknown=[], errors=[];
-  const context = await browser.newContext({viewport:opts.viewport||{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce',userAgent:opts.ua||'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36'});
+  const tags=[], unknown=[], errors=[], workers=[], registrationAttempts=[];
+  const context = await browser.newContext({viewport:opts.viewport||{width:390,height:844},serviceWorkers:'allow',reducedMotion:'reduce',userAgent:opts.ua||'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36'});
+  // Playwright's built-in 'block' init script calls the getter in every
+  // frame, including opaque srcdoc where it throws SecurityError. Use a
+  // top-only replacement; do not alter native sandbox behaviour. The fresh
+  // context, deny-all route and loopback-only failing proxy remain isolated.
+  context.on('serviceworker', w=>workers.push(w.url()));
   await context.addInitScript(({consent, flags, sessionFlags, cookie, dnt, webdriver, gpc, marker}) => {
+    if(window===window.top && location.origin==='https://djnaoyaman.github.io') {
+      const sw=navigator.serviceWorker;
+      if(sw) Object.defineProperty(Object.getPrototypeOf(sw),'register',{
+        value:()=>{
+          console.error('__MINA_FIXTURE_SW_REGISTRATION__');
+          return Promise.reject(new DOMException('Service worker blocked by fixture','SecurityError'));
+        },
+        configurable:false,writable:false
+      });
+    }
     Object.defineProperty(navigator,'webdriver',{get:()=>!!webdriver});
     if(gpc) Object.defineProperty(navigator,'globalPrivacyControl',{get:()=>true});
     if(dnt) Object.defineProperty(navigator,'doNotTrack',{get:()=>dnt});
@@ -53,11 +69,19 @@ async function scenario(browser,opts,fn) {
   });
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(String(e)));
+  page.on('console',m=>{if(m.text()==='__MINA_FIXTURE_SW_REGISTRATION__')registrationAttempts.push(m.text())});
   try{
     await page.goto(site+(opts.path||'').replace(/^\//,'')+(opts.suffix||''),{waitUntil:'load'});
+    assert.equal(await page.evaluate(()=> {
+      const descriptor=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(navigator.serviceWorker),'register');
+      return !!descriptor && descriptor.writable===false && descriptor.configurable===false;
+    }),true,'Top-level service worker registration is disabled');
     await fn(page,tags,unknown);
     assert.deepEqual(unknown,[],'No real/unknown external calls');
     assert.deepEqual(errors,[],'No runtime errors');
+    assert.deepEqual(registrationAttempts,[],'No service worker registration attempted');
+    assert.deepEqual(workers,[],'No service worker started');
+    assert.equal(context.serviceWorkers().length,0,'No live service worker');
   } finally { await context.close(); }
 }
 async function open(page){await page.locator('[data-mina-consent] summary').click();}
@@ -71,7 +95,7 @@ async function waitTag(page) {
 async function verify(page,tags) {
   const frame=await waitTag(page);
   const probe=await frame.evaluate(()=>window.__frameProbe);
-  assert.deepEqual(probe,{url:'about:srcdoc',title:'MINA',ref:'',base:site,parent:false,storage:false});
+  assert.deepEqual(probe,{url:'about:srcdoc',title:'MINA',ref:'',base:site,parent:false,storage:false,serviceWorker:'SecurityError'});
   const layer=await frame.evaluate(()=>window.dataLayer.map(v=>v.length!==undefined?Array.from(v):v));
   assert.equal(layer.filter(v=>v[0]==='event').length,1);
   assert.deepEqual(layer.find(v=>v[0]==='event'),['event','page_view',fields]);
@@ -84,8 +108,27 @@ async function verify(page,tags) {
   return frame;
 }
 (async()=>{
-  const browser=await chromium.launch({headless:true,...(process.env.MINA_CHROMIUM_PATH?{executablePath:process.env.MINA_CHROMIUM_PATH}:{})});
+  const browser=await chromium.launch({headless:true,proxy:{server:'http://127.0.0.1:1'},...(process.env.MINA_CHROMIUM_PATH?{executablePath:process.env.MINA_CHROMIUM_PATH}:{})});
   try {
+    if(process.argv.includes('--harness-only')) {
+      // Independently exercise the opaque iframe test transport on search-only
+      // main before allowing the exact, separately sealed content transition.
+      await scenario(browser,{},async(page,tags)=>{
+        await page.evaluate(({tagurl,site})=>{
+          const f=document.createElement('iframe');
+          f.hidden=true; f.sandbox='allow-scripts'; f.referrerPolicy='no-referrer';
+          f.setAttribute('data-mina-count-frame','');
+          f.srcdoc='<meta name="referrer" content="no-referrer"><base href="'+site+'"><title>MINA</title><script src="'+tagurl+'"><\/script>';
+          document.body.append(f);
+        },{tagurl,site});
+        const frame=await waitTag(page);
+        assert.deepEqual(await frame.evaluate(()=>window.__frameProbe),
+          {url:'about:srcdoc',title:'MINA',ref:'',base:site,parent:false,storage:false,serviceWorker:'SecurityError'});
+        assert.equal(tags.length,1);assert.equal(tags[0].ref,'');
+      });
+      console.log('MINA isolated harness: top worker registration blocked, opaque frame native denial, no runtime errors, fake tag only.');
+      return;
+    }
     for(const viewport of [{width:1280,height:900},{width:390,height:844}]) {
       await scenario(browser,{viewport},async(page,tags)=>{
         assert.equal(tags.length,0);await open(page);
