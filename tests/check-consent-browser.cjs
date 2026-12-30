@@ -162,6 +162,7 @@ async function verify(page,tags) {
       {sessionFlags:{'mina_no_track':'ON'}},{cookie:'mina.kikizake.internal=1'},{cookie:'mina:preview=YES'},{cookie:'analytics_consent=DENIED'},
       {suffix:'#release=preview'},{suffix:'#analytics=0'},{suffix:'#/PREVIEW'},{suffix:'#%70review'},{suffix:'#art-stars%3Ftest%3D1'},
       {suffix:'#art-stars?unrecognized=private'},{suffix:'#%broken'}, {suffix:'#previewabc'}, {suffix:'#testfoo'}, {suffix:'#art-stars&previewabc'},{suffix:'?preview=1#art-stars'},
+      {suffix:'#%70review?x=1'},{suffix:'#%broken?preview=1'},{suffix:'?preview=1#%broken'},{suffix:'#q=foo%26preview%3D1'},{suffix:'#q=foo%3Fpreview%3D1'},{suffix:'#q=foo?preview=1'},
       {flags:{'MINA:PREVIEW':'YES'}},{sessionFlags:{'ANALYTICS_CONSENT':'DENIED'}},{cookie:'MINA.KIKIZAKE.INTERNAL=TRUE'},
       {flags:{'MINA:OPT-OUT':'TRUE'}},{sessionFlags:{'MINA:TEST':'ON'}},{cookie:'ANALYTICS_CONSENT=DENIED'},
       {sessionFlags:{'sanrei_analytics_debug':'1'}},
@@ -220,7 +221,7 @@ async function verify(page,tags) {
     // Same-tab production exclusion must survive leaving this site's own lock.
     // Both new and legacy shared keys are set, never while processing reader data.
     const sharedKeys=()=>[sessionStorage.getItem('mina:preview'),sessionStorage.getItem('mina:production')];
-    for(const suffix of ['?PREVIEW=1','?via=test','?gtm_auth=x','#art-stars%3Ftest%3D1','#/PREVIEW','#release=preview','#analytics=0']) {
+    for(const suffix of ['?PREVIEW=1','?via=test','?gtm_auth=x','#art-stars%3Ftest%3D1','#/PREVIEW','#release=preview','#analytics=0','#%70review?x=1','#%broken?preview=1','?preview=1#%broken']) {
       await scenario(browser,{suffix,consent:'granted'},async(page,tags)=>{
         assert.equal(tags.length,0,suffix);
         assert.deepEqual(await page.evaluate(sharedKeys),['1','1'],suffix);
@@ -233,7 +234,7 @@ async function verify(page,tags) {
         assert.equal(await page.locator('[data-mina-count-frame]').count(),0,suffix);
       });
     }
-    for(const suffix of ['?age=secret','?q=preview','#art-stars?keyword=qa','#art-stars']) {
+    for(const suffix of ['?age=secret','?q=preview','#art-stars?keyword=qa','#art-stars','#q=foo%26preview%3D1','#q=foo%3Fpreview%3D1','#q=foo?preview=1']) {
       await scenario(browser,{suffix,consent:'granted'},async(page,tags)=>{
         if(suffix==='#art-stars') {await verify(page,tags);assert.equal(tags.length,1);}
         else assert.equal(tags.length,0);
@@ -246,7 +247,7 @@ async function verify(page,tags) {
         assert.deepEqual(await page.evaluate(sharedKeys),['1','1']);
       });
     }
-    console.log('MINA shared tab gate: 7 explicit inputs, 4 reader inputs and 3 production storage/cookie/window markers; zero real network.');
-    console.log('MINA generic PV: 2 viewports, 47 exclusions, five normalized/reloaded and five post-consent forbidden fragments, 7 persisted production markers, one view per document, revoke/regrant, parent/data isolation; fake tag only.');
+    console.log('MINA shared tab gate: 10 explicit inputs, 7 reader inputs and 3 production storage/cookie/window markers; zero real network.');
+    console.log('MINA generic PV: 2 viewports, 53 exclusions, five normalized/reloaded and five post-consent forbidden fragments, 7 persisted production markers, one view per document, revoke/regrant, parent/data isolation; fake tag only.');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
