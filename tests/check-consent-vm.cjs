@@ -52,6 +52,7 @@ const tests=[
  {session:{'mina_no_track':'ON'}},{cookie:'mina.kikizake.internal=1'},{cookie:'mina:preview=YES'},{cookie:'analytics_consent=DENIED'},
  {suffix:'#release=preview'},{suffix:'#analytics=0'},{suffix:'#/PREVIEW'},{suffix:'#%70review'},{suffix:'#art-stars%3Ftest%3D1'},
  {suffix:'#art-stars?unrecognized=private'},{suffix:'#%broken'}, {suffix:'#previewabc'}, {suffix:'#testfoo'}, {suffix:'#art-stars&previewabc'},
+ {suffix:'#%70review?x=1'},{suffix:'#%broken?preview=1'},{suffix:'?preview=1#%broken'},{suffix:'#q=foo%26preview%3D1'},{suffix:'#q=foo%3Fpreview%3D1'},{suffix:'#q=foo?preview=1'},
  {local:{'MINA:PREVIEW':'YES'}},{session:{'ANALYTICS_CONSENT':'DENIED'}},{cookie:'MINA.KIKIZAKE.INTERNAL=TRUE'},
  {local:{'MINA:OPT-OUT':'TRUE'}},{session:{'MINA:TEST':'ON'}},{cookie:'ANALYTICS_CONSENT= denied'},
  {session:{'sanrei_analytics_debug':'1'}},{window:{'GA-DISABLE-G-OLD':true}},
@@ -103,7 +104,7 @@ a=run({prerender:true,local:{[key]:'granted'}});assert.equal(a.attempts,0);
 a.window.document.prerendering=false;a.documentHandlers.prerenderingchange();assert.equal(a.attempts,1);
 console.log('VM policy: '+tests.length+' exclusions, 1 generic consented PV, revoke/regrant, hash persistence (5 reload + 5 post-consent), 7 persisted production markers, and prerender; zero real network.');
 
-const explicitCases=['?preview=1','?PREVIEW=1','?debug=1','?qa=1','?test=1','?gtm_auth=x','?gtm_preview=x','?release=preview','?analytics=0','?via=test','?MINA_INTERNAL=1','#/PREVIEW','#%70review','#art-stars?test=1','#art-stars%3Ftest%3D1','#art-stars&previewabc','#gtm_auth=x','#release=preview','#analytics=0'];
+const explicitCases=['?preview=1','?PREVIEW=1','?debug=1','?qa=1','?test=1','?gtm_auth=x','?gtm_preview=x','?release=preview','?analytics=0','?via=test','?MINA_INTERNAL=1','#/PREVIEW','#%70review','#art-stars?test=1','#art-stars%3Ftest%3D1','#art-stars&previewabc','#gtm_auth=x','#release=preview','#analytics=0','#%70review?x=1','#%broken?preview=1','?preview=1#%broken'];
 for(const suffix of explicitCases){
  let x=run({suffix,local:{[key]:'granted'}});
  assert.equal(x.attempts,0,suffix);
@@ -113,7 +114,7 @@ for(const suffix of explicitCases){
  let y=run({local:{[key]:'granted'},session:{'mina:production':x.session.getItem('mina:production')}});
  assert.equal(y.attempts,0,suffix);
 }
-const ordinary=['?age=secret','?q=preview','?search=test','?random=debug','#art-stars','#art-stars?random=preview','#art-stars?keyword=qa','#art-stars?age=secret','#%broken'];
+const ordinary=['?age=secret','?q=preview','?search=test','?random=debug','#art-stars','#art-stars?random=preview','#art-stars?keyword=qa','#art-stars?age=secret','#%broken','#q=foo%26preview%3D1','#q=foo%3Fpreview%3D1','#q=foo?preview=1'];
 for(const suffix of ordinary){
  let x=run({suffix,local:{[key]:'granted'}});
  assert.equal(x.session.getItem('mina:preview'),null,suffix);

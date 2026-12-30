@@ -62,15 +62,27 @@
   }
   // Public anchors are ordinary document navigation; any query-like fragment
   // is excluded, even if encoded or later erased by an application route.
+  // Parse raw fragment structure before decoding: an encoded value must not
+  // impersonate an independent preview parameter. A wholly encoded legacy
+  // fragment is unwrapped once; decode individual keys, not ordinary values.
+  function fragmentInfo(hash){
+    let fragment=String(hash||'').replace(/^#/,'').replace(/^\/+/, '');
+    let malformed=false;
+    const decode=value=>{try{return decodeURIComponent(value);}catch{malformed=true;return value;}};
+    if(!/[?=&]/.test(fragment))fragment=decode(fragment).replace(/^\/+/, '');
+    const question=fragment.indexOf('?');
+    const before=question>=0?fragment.slice(0,question):fragment;
+    const query=question>=0&&!/[=&]/.test(before)?fragment.slice(question+1):fragment;
+    const key=decode(before.split(/[=&]/,1)[0]);
+    return {fragment,query,key,malformed};
+  }
   function observe() {
-    const fragment=decodeURIComponent(location.hash.slice(1)).replace(/^\/+/, '');
-    const queryPart = fragment.includes('?') ? fragment.slice(fragment.indexOf('?')+1) : fragment;
-    const fragmentKey = fragment.split(/[?=&]/,1)[0];
-    if (productionParams(location.search) || productionParams(queryPart) || explicitProduction(fragmentKey)) {
+    const info=fragmentInfo(location.hash), fragment=info.fragment;
+    if (productionParams(location.search) || productionParams(info.query) || explicitProduction(info.key) || window.__MINA_INTERNAL__) {
       locked=true;
       shareProduction();
     }
-    if (location.search || /[?=]/.test(fragment) || legacyFlag(fragment) || flag(fragment) ||
+    if (location.search || info.malformed || /[?=]/.test(fragment) || legacyFlag(info.key) || flag(info.key) || legacyFlag(fragment) || flag(fragment) ||
         [...new URLSearchParams(fragment).keys()].some(k => flag(k)||legacyFlag(k))) locked=true;
     if (sessionStorage.getItem(LOCK)==='1') locked=true;
     if (locked) sessionStorage.setItem(LOCK,'1');
