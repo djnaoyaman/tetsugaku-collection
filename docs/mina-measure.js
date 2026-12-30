@@ -22,15 +22,15 @@
   let active = null, started = false, stopped = false, locked = false;
   const on = x => /^(1|true|yes|on)$/i.test(String(x || '').trim());
   const denied = x => /^denied$/i.test(String(x || '').trim());
-  const internal = key => FLAGS.has(key) || /^mina[:_](?:production|preview|internal|opt[-_]?out|no[-_]?track|analytics[-_]?disabled|qa|test|debug)$/i.test(key);
-  const production = key => internal(key) && !/(?:opt[-_]?out|no[-_]?track|disabled)/i.test(key);
+  const internal = key => FLAGS.has(key) || /^mina[:_](?:production|preview|internal|opt[-_]?out|no[-_]?track|analytics[-_]?disabled|qa|test|debug)(?:$|[:_-])/i.test(key);
+  const production = key => internal(key) && !/^mina[:_](?:opt[-_]?out|no[-_]?track|analytics[-_]?disabled)(?:$|[:_-])/i.test(key);
   function forbidden(key,value) {
     key=String(key).trim().toLowerCase();
     if (internal(key) && on(value)) {
       if (production(key)) { locked=true; shareProduction(); }
       return true;
     }
-    return key==='analytics_consent' && denied(value);
+    return /^analytics[:_-]consent(?:$|[:_-])/i.test(key) && denied(value);
   }
   function storageBlocked(storage) {
     let blocked=false;
@@ -52,10 +52,11 @@
   const legacyFlag = key => /^(?:preview|debug|qa|test|gtm_|mina_internal|mina_no_track|mina_preview|q$|search$|query$|keyword$)/i.test(key);
   // Carry explicit production/preview state across MINA sites in this tab.
   // Ordinary user queries and anchors remain local exclusions, not shared markers.
-  const refusalParam = key => /^(?:analytics_consent|mina[:_](?:opt[-_]?out|no[-_]?track|analytics[-_]?disabled))(?:$|[-_])/i.test(key);
+  const refusalParam = key => /^(?:analytics[:_-]consent|mina[:_](?:opt[-_]?out|no[-_]?track|analytics[-_]?disabled))(?:$|[:_-])/i.test(key);
   const explicitProduction = key => !refusalParam(key) && (production(String(key).trim().toLowerCase()) ||
     /^(?:preview|debug|qa|test|gtm_|mina_internal|mina_preview)/i.test(key) ||
-    /^(?:analytics|release|gtm|gtag)(?:$|[-_])/i.test(key));
+    /^(?:analytics|release|gtm|gtag)(?:$|[:_-])/i.test(key)||
+    /^mina[:_](?:production|preview|internal|qa|test|debug)(?:$|[:_-])/i.test(key));
   const productionParams = raw => [...new URLSearchParams(raw)].some(([k,v]) =>
     explicitProduction(k) || (/^via$/i.test(k) && /^test$/i.test(v)));
   function shareProduction() {
@@ -71,7 +72,20 @@
     let fragment=String(hash||'').replace(/^#/,'').replace(/^\/+/, '');
     let malformed=false;
     const decode=value=>{try{return decodeURIComponent(value);}catch{malformed=true;return value;}};
+    // A wholly encoded legacy fragment is unwrapped once, as before. Mixed
+    // encodings never turn escaped reader values into independent keys.
     if(!/[?=&]/.test(fragment))fragment=decode(fragment).replace(/^\/+/, '');
+    else {
+      const encodedQuestion=fragment.search(/%3f/i), boundary=fragment.search(/[?=&]|%3d|%26/i);
+      if(encodedQuestion>=0&&(boundary<0||encodedQuestion<boundary)){
+        const tail=fragment.slice(encodedQuestion+3).split('&').map(part=>{
+          const encodedEquals=part.search(/%3d/i), rawEquals=part.indexOf('=');
+          return encodedEquals>=0&&(rawEquals<0||encodedEquals<rawEquals)
+            ?part.slice(0,encodedEquals)+'='+part.slice(encodedEquals+3):part;
+        }).join('&');
+        fragment=fragment.slice(0,encodedQuestion)+'?'+tail;
+      }
+    }
     const question=fragment.indexOf('?');
     const before=question>=0?fragment.slice(0,question):fragment;
     const query=question>=0&&!/[=&]/.test(before)?fragment.slice(question+1):fragment;
