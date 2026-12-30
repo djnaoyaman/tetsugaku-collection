@@ -41,6 +41,7 @@ a.location.hash='art-secret';a.handlers.hashchange();assert.equal(a.attempts,1);
 a.yes.click();assert.equal(a.attempts,1);assert.match(a.status.textContent,/次の表示/);
 a=run({local:{[key]:'granted'}});assert.equal(a.attempts,1);a.location.hash='test=1';a.handlers.hashchange();assert.equal(a.frames[0].removed,true);
 const tests=[
+ {suffix:'?MINA%3APRODUCTION=1'},{suffix:'?mina%3Apreview=1'},{suffix:'?MINA:PRODUCTION=1'},{suffix:'#/art-stars?MINA%3APRODUCTION=1'},{suffix:'#mina:preview=1'},{suffix:'#%6dina%3Apreview%3D1'},{suffix:'#mina:preview'},{suffix:'#art-stars%3Fmina%3Atest%3D1'},{suffix:'?analytics_consent=denied'},{suffix:'#analytics_consent=denied'},{suffix:'?mina_no_track=1'},{suffix:'?mina%3Aopt-out=1'},{suffix:'#mina:opt-out'},{suffix:'#mina:no-track'},{suffix:'#art-stars?analytics_consent=denied'},
  {suffix:'?preview=1'},{suffix:'?PREVIEW=1'},{suffix:'?gtm_auth=1'},{suffix:'?age=secret'},
  {suffix:'#art-x?test=1'},{suffix:'#GTm_preview=1'}, {local:{analytics_consent:'denied'}},
  {local:{'mina:production':'1'}},{local:{'mina:opt-out':'1'}}, {session:{'mina:tetsugaku_collection:internal':'1'}},
@@ -104,7 +105,7 @@ a=run({prerender:true,local:{[key]:'granted'}});assert.equal(a.attempts,0);
 a.window.document.prerendering=false;a.documentHandlers.prerenderingchange();assert.equal(a.attempts,1);
 console.log('VM policy: '+tests.length+' exclusions, 1 generic consented PV, revoke/regrant, hash persistence (5 reload + 5 post-consent), 7 persisted production markers, and prerender; zero real network.');
 
-const explicitCases=['?preview=1','?PREVIEW=1','?debug=1','?qa=1','?test=1','?gtm_auth=x','?gtm_preview=x','?release=preview','?analytics=0','?via=test','?MINA_INTERNAL=1','#/PREVIEW','#%70review','#art-stars?test=1','#art-stars%3Ftest%3D1','#art-stars&previewabc','#gtm_auth=x','#release=preview','#analytics=0','#%70review?x=1','#%broken?preview=1','?preview=1#%broken'];
+const explicitCases=['?preview=1','?PREVIEW=1','?debug=1','?qa=1','?test=1','?gtm_auth=x','?gtm_preview=x','?release=preview','?analytics=0','?via=test','?MINA_INTERNAL=1','#/PREVIEW','#%70review','#art-stars?test=1','#art-stars%3Ftest%3D1','#art-stars&previewabc','#gtm_auth=x','#release=preview','#analytics=0','#%70review?x=1','#%broken?preview=1','?preview=1#%broken','?MINA%3APRODUCTION=1','?mina%3Apreview=1','?MINA:PRODUCTION=1','#/art-stars?MINA%3APRODUCTION=1','#mina:preview=1','#%6dina%3Apreview%3D1','#mina:preview','#art-stars%3Fmina%3Atest%3D1'];
 for(const suffix of explicitCases){
  let x=run({suffix,local:{[key]:'granted'}});
  assert.equal(x.attempts,0,suffix);
@@ -114,7 +115,7 @@ for(const suffix of explicitCases){
  let y=run({local:{[key]:'granted'},session:{'mina:production':x.session.getItem('mina:production')}});
  assert.equal(y.attempts,0,suffix);
 }
-const ordinary=['?age=secret','?q=preview','?search=test','?random=debug','#art-stars','#art-stars?random=preview','#art-stars?keyword=qa','#art-stars?age=secret','#%broken','#q=foo%26preview%3D1','#q=foo%3Fpreview%3D1','#q=foo?preview=1'];
+const ordinary=['?age=secret','?q=preview','?search=test','?random=debug','#art-stars','#art-stars?random=preview','#art-stars?keyword=qa','#art-stars?age=secret','#%broken','#q=foo%26preview%3D1','#q=foo%3Fpreview%3D1','#q=foo?preview=1','?analytics_consent=denied','#analytics_consent=denied','?mina_no_track=1','?mina%3Aopt-out=1','#mina:opt-out','#mina:no-track','#art-stars?analytics_consent=denied'];
 for(const suffix of ordinary){
  let x=run({suffix,local:{[key]:'granted'}});
  assert.equal(x.session.getItem('mina:preview'),null,suffix);

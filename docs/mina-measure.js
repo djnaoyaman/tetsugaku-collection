@@ -52,8 +52,10 @@
   const legacyFlag = key => /^(?:preview|debug|qa|test|gtm_|mina_internal|mina_no_track|mina_preview|q$|search$|query$|keyword$)/i.test(key);
   // Carry explicit production/preview state across MINA sites in this tab.
   // Ordinary user queries and anchors remain local exclusions, not shared markers.
-  const explicitProduction = key => /^(?:preview|debug|qa|test|gtm_|mina_internal|mina_preview)/i.test(key) ||
-    /^(?:analytics|release|gtm|gtag)(?:$|[-_])/i.test(key);
+  const refusalParam = key => /^(?:analytics_consent|mina[:_](?:opt[-_]?out|no[-_]?track|analytics[-_]?disabled))(?:$|[-_])/i.test(key);
+  const explicitProduction = key => !refusalParam(key) && (production(String(key).trim().toLowerCase()) ||
+    /^(?:preview|debug|qa|test|gtm_|mina_internal|mina_preview)/i.test(key) ||
+    /^(?:analytics|release|gtm|gtag)(?:$|[-_])/i.test(key));
   const productionParams = raw => [...new URLSearchParams(raw)].some(([k,v]) =>
     explicitProduction(k) || (/^via$/i.test(k) && /^test$/i.test(v)));
   function shareProduction() {
@@ -82,7 +84,7 @@
       locked=true;
       shareProduction();
     }
-    if (location.search || info.malformed || /[?=]/.test(fragment) || legacyFlag(info.key) || flag(info.key) || legacyFlag(fragment) || flag(fragment) ||
+    if (location.search || info.malformed || refusalParam(info.key) || /[?=]/.test(fragment) || legacyFlag(info.key) || flag(info.key) || legacyFlag(fragment) || flag(fragment) ||
         [...new URLSearchParams(fragment).keys()].some(k => flag(k)||legacyFlag(k))) locked=true;
     if (sessionStorage.getItem(LOCK)==='1') locked=true;
     if (locked) sessionStorage.setItem(LOCK,'1');
