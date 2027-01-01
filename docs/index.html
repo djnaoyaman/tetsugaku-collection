@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
+<meta name="referrer" content="no-referrer">
 <title>鉄学コレクション｜からだと食べものの教科書</title>
 <meta name="description" content="息をするたび、鉄がはたらく。豆腐の鉄がどうやって血液に入り、走る足まで酸素を届けるのか。絵を動かして読み、食卓で確かめる鉄の教科書。小学1年生から大人まで、4つの読み方が選べます。">
 <meta property="og:title" content="鉄学コレクション｜からだと食べものの教科書">
@@ -13,6 +14,7 @@
 <meta property="og:url" content="https://djnaoyaman.github.io/tetsugaku-collection/">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="book.css">
+<script defer src="mina-measure.js"></script>
 <script defer src="art.js"></script>
 <script defer src="lessons.js"></script>
 <script defer src="plates.js"></script>
@@ -39,6 +41,7 @@
 <script defer src="collection.js"></script>
 <script defer src="growth.js"></script>
 <script defer src="book.js"></script>
+<link rel="stylesheet" href="mina-consent.css">
 </head>
 <body>
 <a class="skip" href="#story">本文へ</a>
@@ -91,6 +94,15 @@
  <section class="spread" id="quiz" aria-labelledby="quiztitle"></section>
 </main>
 <footer></footer>
+<aside class="mina-consent" data-mina-consent aria-label="アクセス解析の設定">
+ <details><summary>アクセス解析の設定（成人・保護者の方へ）</summary>
+ <p>許可した場合に限り、この公開サイト全体の閲覧数をGoogle アナリティクスで集計します。子どもは必ず保護者の方が設定してください。作品ごとの閲覧・操作、年齢や区分、食事・健康情報、入力、回答、結果、履歴は送信しません。広告目的には使用しません。許可はいつでも取り消せます。</p>
+ <p role="status" data-mina-status>オフ（許可するまで送信しません）</p>
+ <button type="button" data-mina-allow>成人・保護者として許可する</button>
+ <button type="button" data-mina-deny>許可しない・取り消す</button>
+ <a href="https://policies.google.com/technologies/partner-sites?hl=ja" rel="noopener noreferrer" target="_blank">Googleによるデータの利用</a>
+ </details>
+</aside>
 <dialog id="reader" aria-labelledby="readerLabel"></dialog>
 <dialog id="theatre" aria-labelledby="theatreTitle"></dialog>
 <dialog id="levels" aria-labelledby="levelTitle"></dialog>
